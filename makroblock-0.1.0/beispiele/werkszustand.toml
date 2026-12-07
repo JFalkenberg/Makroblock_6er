@@ -1,0 +1,18 @@
+# Belegung eines Makro-Tastenblocks (CH57x, USB 1189:8890), gespeichert mit Makroblock am 07.12.2026.
+# Plätze gelten für die Lage „Drehknopf rechts“; drehung sagt nur, wie das Bild und die Kappen gedreht sind.
+
+name = "werkszustand"
+ebene = 1
+drehung = 0
+led = 1  # 0 aus, 1 gedrückte Taste, 2 Farbdurchlauf
+
+[belegung]
+oben_links = "c"                        # obere Reihe, links
+oben_mitte = "c"                        # obere Reihe, Mitte
+oben_rechts = "c"                       # obere Reihe, rechts (neben dem Knopf)
+unten_links = "c"                       # untere Reihe, links
+unten_mitte = "c"                       # untere Reihe, Mitte
+unten_rechts = "c"                      # untere Reihe, rechts
+knopf_links = "c"                       # Drehknopf gegen den Uhrzeigersinn
+knopf_druck = "c"                       # Drehknopf drücken
+knopf_rechts = "c"                      # Drehknopf im Uhrzeigersinn

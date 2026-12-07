@@ -1,0 +1,837 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Makroblock</title>
+<style>
+  :root {
+    --bg: #f4f3ef; --flaeche: #ffffff; --flaeche2: #f9f8f5; --text: #1c1b19; --leise: #6d6b66; --rand: #dcdad3;
+    --akzent: #2563eb; --akzent-text: #ffffff; --akzent-weich: #dbe6fd; --gut: #15803d; --schlecht: #b91c1c;
+    --warn: #a16207; --geraet: #26262a; --geraet-rand: #3b3b40; --kappe: #f2f1ec; --kappe-text: #1c1b19;
+    --kappe-schatten: #b9b7ae; --knopf: #9a9aa0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141413; --flaeche: #1f1f1d; --flaeche2: #262624; --text: #ecebe6; --leise: #a19f99; --rand: #393834;
+      --akzent: #5b8ff9; --akzent-text: #0b1020; --akzent-weich: #23324f; --gut: #4ade80; --schlecht: #f87171;
+      --warn: #facc15; --geraet: #0e0e10; --geraet-rand: #34343a; --kappe: #d9d8d2; --kappe-schatten: #77766f;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body { font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  button, input, select { font: inherit; color: inherit; }
+  .app { max-width: 1100px; margin: 0 auto; padding: 20px 16px 48px; }
+
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 20px; }
+  header h1 { font-size: 1.35rem; margin: 0; letter-spacing: -.01em; }
+  header .unter { color: var(--leise); font-size: .9rem; }
+  .verbindung { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .punkt { width: 10px; height: 10px; border-radius: 50%; background: var(--leise); display: inline-block; }
+  .punkt.an { background: var(--gut); }
+
+  .knopf { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--rand); background: var(--flaeche); cursor: pointer; }
+  .knopf:hover:not(:disabled) { border-color: var(--leise); }
+  .knopf.haupt { background: var(--akzent); border-color: var(--akzent); color: var(--akzent-text); font-weight: 600; }
+  .knopf:disabled { opacity: .45; cursor: default; }
+  .knopf.klein { padding: 4px 10px; font-size: .9rem; }
+
+  .raster { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; }
+  @media (max-width: 860px) { .raster { grid-template-columns: 1fr; } }
+  .karte { background: var(--flaeche); border: 1px solid var(--rand); border-radius: 14px; padding: 18px; }
+  .karte h2 { font-size: 1rem; margin: 0 0 12px; }
+  .leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .leise { color: var(--leise); }
+  .klein { font-size: .88rem; }
+
+  /* Der Block */
+  .buehne { display: flex; justify-content: center; align-items: center; padding: 22px 0 14px; min-height: 300px; }
+  .geraet { position: relative; background: var(--geraet); border: 1px solid var(--geraet-rand); border-radius: 22px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.06); transition: width .2s, height .2s; }
+  .platz { position: absolute; border: none; cursor: pointer; padding: 4px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; line-height: 1.15; }
+  .platz.taste { background: var(--kappe); color: var(--kappe-text); border-radius: 10px;
+    box-shadow: 0 4px 0 var(--kappe-schatten); }
+  .platz.taste:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--kappe-schatten); }
+  .platz .beschr { font-weight: 650; font-size: .92rem; overflow-wrap: break-word; }
+  .platz .technik { font-size: .72rem; opacity: .65; margin-top: 3px; }
+  .platz.dreh { background: #3a3a40; color: #e9e9ec; border-radius: 15px; font-size: .78rem; }
+  .platz.druck { background: radial-gradient(circle at 35% 30%, #c9c9cf, var(--knopf) 55%, #6c6c73);
+    color: #111; border-radius: 50%; box-shadow: 0 3px 8px rgba(0,0,0,.45); }
+  .platz.gewaehlt { outline: 3px solid var(--akzent); outline-offset: 3px; }
+  .platz.fehler::after { content: "!"; position: absolute; top: -8px; right: -8px; width: 18px; height: 18px;
+    border-radius: 50%; background: var(--schlecht); color: #fff; font: 700 12px/18px system-ui; }
+  .platz:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
+
+  /* Bearbeiten */
+  .feld { margin-bottom: 14px; }
+  .feld > label, .feldname { display: block; font-size: .85rem; color: var(--leise); margin-bottom: 4px; }
+  input[type=text], input[type=number], select { width: 100%; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid var(--rand); background: var(--flaeche2); }
+  input:focus, select:focus { outline: 2px solid var(--akzent); outline-offset: 0; }
+  .segmente { display: inline-flex; border: 1px solid var(--rand); border-radius: 9px; overflow: hidden; flex-wrap: wrap; }
+  .segmente button { border: none; background: var(--flaeche); padding: 7px 13px; cursor: pointer; }
+  .segmente button + button { border-left: 1px solid var(--rand); }
+  .segmente button[aria-pressed=true] { background: var(--akzent-weich); font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--rand); background: var(--flaeche); cursor: pointer; }
+  .chip[aria-pressed=true] { background: var(--akzent); border-color: var(--akzent); color: var(--akzent-text); }
+  .zeile { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .zeile > * { flex: 1 1 140px; min-width: 0; }
+  .zeile > .knopf { flex: 0 0 auto; }
+  .meldung { font-size: .88rem; min-height: 1.3em; }
+  .meldung.fehler { color: var(--schlecht); }
+  .meldung.gut { color: var(--gut); }
+  .ergebnis { font: 600 .95rem ui-monospace, Consolas, monospace; background: var(--flaeche2); border: 1px dashed var(--rand);
+    border-radius: 8px; padding: 6px 10px; }
+  .lauschen { background: var(--warn) !important; color: #000 !important; border-color: var(--warn) !important; }
+
+  .unten { margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  details summary { cursor: pointer; color: var(--leise); }
+  pre.log { font: 12.5px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; max-height: 220px; overflow: auto;
+    color: var(--leise); margin: 8px 0 0; }
+  .probe { border: 2px dashed var(--rand); border-radius: 10px; padding: 16px; text-align: center; min-height: 64px;
+    cursor: text; }
+  .probe:focus { border-color: var(--akzent); outline: none; }
+  .fortschritt { height: 6px; border-radius: 3px; background: var(--flaeche2); overflow: hidden; margin-top: 10px; }
+  .fortschritt > div { height: 100%; width: 0; background: var(--akzent); transition: width .1s; }
+
+  /* Druckvorlage */
+  #druck { display: none; }
+  @media print {
+    @page { margin: 12mm; }
+    body { background: #fff; color: #000; }
+    .app { display: none; }
+    #druck { display: block; font-family: "Segoe UI", Arial, sans-serif; }
+    #druck h1 { font-size: 11pt; margin: 0 0 2mm; }
+    #druck p { font-size: 8pt; margin: 0 0 6mm; color: #444; }
+    .druckraster { display: grid; gap: 4mm; }
+    .kappe { border: 0.2mm solid #000; display: flex; align-items: center; justify-content: center; text-align: center;
+      padding: 0.6mm; overflow: hidden; line-height: 1.05; overflow-wrap: break-word; font-weight: 700; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1>Makroblock</h1>
+      <div class="unter">Sechser-Block mit Drehknopf einrichten (CH57x, USB 1189:8890)</div>
+    </div>
+    <div class="verbindung">
+      <span class="punkt" id="punkt"></span><span id="verbStatus">nicht verbunden</span>
+      <button class="knopf" id="verbinden">Block verbinden</button>
+    </div>
+  </header>
+
+  <div class="raster">
+    <section class="karte" aria-label="Block">
+      <div class="leiste" style="justify-content: space-between">
+        <h2 style="margin:0">Block <span class="leise klein" id="lageText"></span></h2>
+        <div class="leiste">
+          <button class="knopf klein" id="linkeHand" title="Drehknopf rechts, unter der linken Hand">Linke Hand</button>
+          <button class="knopf klein" id="rechteHand" title="Drehknopf links, unter der rechten Hand">Rechte Hand</button>
+          <button class="knopf klein" id="drehenL" title="90° gegen den Uhrzeigersinn drehen" aria-label="Bild nach links drehen">⟲</button>
+          <button class="knopf klein" id="drehenR" title="90° im Uhrzeigersinn drehen" aria-label="Bild nach rechts drehen">⟳</button>
+        </div>
+      </div>
+      <div class="buehne"><div class="geraet" id="geraet"></div></div>
+      <p class="leise klein" style="margin:0; text-align:center">Platz anklicken, rechts belegen. Das Bild dreht sich mit dem Block auf dem Tisch; der Block selbst merkt davon nichts.</p>
+    </section>
+
+    <section class="karte" aria-label="Platz belegen" id="editor">
+      <h2 id="edTitel">Platz</h2>
+      <div class="feld">
+        <span class="feldname">Art</span>
+        <div class="segmente" id="edArt" role="group" aria-label="Art der Belegung">
+          <button data-art="taste">Taste</button><button data-art="folge">Tastenfolge</button><button data-art="medien">Medien</button><button data-art="maus">Maus</button>
+        </div>
+      </div>
+
+      <div id="edTaste">
+        <div class="feld">
+          <span class="feldname">Zusatztasten</span>
+          <div class="chips" id="edZusatz">
+            <button class="chip" data-z="strg">Strg</button><button class="chip" data-z="umschalt">Umschalt</button><button class="chip" data-z="alt">Alt</button><button class="chip" data-z="win">Win</button>
+          </div>
+        </div>
+        <div class="feld">
+          <label for="edTasteWahl">Taste</label>
+          <div class="zeile">
+            <select id="edTasteWahl"></select>
+            <button class="knopf" id="edTasteLauschen" title="Nächsten Tastendruck auf der normalen Tastatur übernehmen">Drücken …</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="edFolge" hidden>
+        <div class="feld">
+          <label for="edFolgeText">Anschläge, durch Komma getrennt (höchstens 5)</label>
+          <div class="zeile">
+            <input type="text" id="edFolgeText" spellcheck="false" placeholder="strg+c, strg+v">
+            <button class="knopf" id="edFolgeLauschen" title="Nächsten Tastendruck anhängen">+ Drücken …</button>
+          </div>
+          <div class="leise klein">Schreibweise wie <code>strg+umschalt+l</code>, <code>f13</code>, <code>bild_ab</code>. Der Block sendet die Folge ohne Pausen.</div>
+        </div>
+      </div>
+
+      <div id="edMedien" hidden>
+        <div class="feld">
+          <label for="edMedienWahl">Medientaste</label>
+          <select id="edMedienWahl"></select>
+        </div>
+      </div>
+
+      <div id="edMaus" hidden>
+        <div class="feld">
+          <label for="edMausWahl">Mausaktion</label>
+          <select id="edMausWahl"></select>
+        </div>
+        <div class="feld">
+          <label for="edMausZusatz">dabei gedrückt</label>
+          <select id="edMausZusatz">
+            <option value="">nichts</option><option value="strg">Strg (meist Zoom)</option><option value="umschalt">Umschalt (meist waagerecht)</option><option value="alt">Alt</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="feld">
+        <span class="feldname">Ergebnis</span>
+        <div class="ergebnis" id="edErgebnis">–</div>
+        <div class="meldung" id="edMeldung"></div>
+      </div>
+      <div class="feld">
+        <label for="edBeschr">Beschriftung auf der Kappe (leer: automatisch)</label>
+        <input type="text" id="edBeschr" maxlength="24" placeholder="">
+      </div>
+    </section>
+  </div>
+
+  <div class="unten">
+    <section class="karte" aria-label="Datei">
+      <h2>Belegung</h2>
+      <div class="feld">
+        <label for="name">Name des Blocks</label>
+        <input type="text" id="name" spellcheck="false">
+      </div>
+      <div class="feld">
+        <label for="led">Beleuchtung</label>
+        <select id="led">
+          <option value="0">aus</option><option value="1">gedrückte Taste leuchtet (je Taste eigene Farbe)</option><option value="2">Farbdurchlauf über alle Tasten</option>
+        </select>
+      </div>
+      <div class="leiste">
+        <button class="knopf" id="laden">Datei laden …</button>
+        <button class="knopf" id="speichern">Speichern …</button>
+        <input type="file" id="dateiWahl" accept=".toml,text/plain" hidden>
+      </div>
+      <div class="feld" style="margin:12px 0 0">
+        <label for="vorlageWahl">oder mit einer Vorlage beginnen</label>
+        <select id="vorlageWahl"><option value="">Vorlage wählen …</option></select>
+      </div>
+      <div class="meldung" id="dateiMeldung"></div>
+    </section>
+
+    <section class="karte" aria-label="Schreiben">
+      <h2>Auf den Block schreiben</h2>
+      <p class="leise klein" style="margin-top:0">Schreibt alle neun Plätze und die Beleuchtung in den Speicher des Blocks (Ebene 1). Nie die Firmware. Zurücklesen kann der Block nicht: Die Datei ist die Sicherung.</p>
+      <button class="knopf haupt" id="schreiben" disabled>Belegung schreiben</button>
+      <div class="fortschritt"><div id="fortschritt"></div></div>
+      <div class="meldung" id="schreibMeldung"></div>
+      <button class="knopf" id="sichern" hidden>Als Datei sichern …</button>
+      <details><summary>Mitschrift</summary><pre class="log" id="log"></pre></details>
+    </section>
+
+    <section class="karte" aria-label="Ausprobieren und Drucken">
+      <h2>Ausprobieren</h2>
+      <div class="probe" id="probe" tabindex="0">Hier klicken, dann am Block drücken oder drehen.</div>
+      <p class="leise klein">Was Kybernetes abfängt (etwa F13), kommt hier nicht an.</p>
+      <h2 style="margin-top:18px">Kappen beschriften</h2>
+      <div class="zeile">
+        <label class="leise klein" for="kappenMass" style="flex:0 0 auto">Kantenlänge in mm</label>
+        <input type="number" id="kappenMass" min="6" max="25" step="0.5" value="12" style="flex:0 0 80px">
+        <button class="knopf" id="drucken">Druckvorlage …</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div id="druck"></div>
+
+<script id="logik">
+"use strict";
+// Reine Logik: Protokoll und Datei. Wird von web/test_logik.mjs mit Node geprüft.
+// Protokollkenntnis aus ch57x-keyboard-tool (Mikhail Trishchenkov, MIT oder Apache-2.0) und der Byte-Folge der
+// Herstellersoftware, siehe docs/protokoll.md.
+const Logik = (() => {
+  const PLAETZE = [
+    { id: "oben_links",   nr: 1,  art: "taste", sp: 0, ze: 0 },
+    { id: "oben_mitte",   nr: 2,  art: "taste", sp: 1, ze: 0 },
+    { id: "oben_rechts",  nr: 3,  art: "taste", sp: 2, ze: 0 },
+    { id: "unten_links",  nr: 4,  art: "taste", sp: 0, ze: 1 },
+    { id: "unten_mitte",  nr: 5,  art: "taste", sp: 1, ze: 1 },
+    { id: "unten_rechts", nr: 6,  art: "taste", sp: 2, ze: 1 },
+    { id: "knopf_links",  nr: 13, art: "dreh" },
+    { id: "knopf_druck",  nr: 14, art: "druck" },
+    { id: "knopf_rechts", nr: 15, art: "dreh" },
+  ];
+
+  // Gewöhnliche Tasten: Name -> [HID-Code, Anzeige, Gruppe]
+  const TASTEN = new Map();
+  const neu = (name, code, anzeige, gruppe) => TASTEN.set(name, [code, anzeige, gruppe]);
+  for (let i = 0; i < 26; i++) { const c = String.fromCharCode(97 + i); neu(c, 0x04 + i, c.toUpperCase(), "Buchstaben"); }
+  for (let i = 1; i <= 9; i++) neu(String(i), 0x1E + i - 1, String(i), "Ziffern");
+  neu("0", 0x27, "0", "Ziffern");
+  for (let i = 1; i <= 24; i++) neu("f" + i, i <= 12 ? 0x3A + i - 1 : 0x68 + i - 13, "F" + i, "Funktionstasten");
+  [["eingabe", 0x28, "Eingabe"], ["esc", 0x29, "Esc"], ["rueck", 0x2A, "Rücktaste"], ["tab", 0x2B, "Tab"],
+   ["leer", 0x2C, "Leertaste"], ["entf", 0x4C, "Entf"], ["einfg", 0x49, "Einfg"], ["pos1", 0x4A, "Pos1"],
+   ["ende", 0x4D, "Ende"], ["bild_auf", 0x4B, "Bild ↑"], ["bild_ab", 0x4E, "Bild ↓"], ["links", 0x50, "←"],
+   ["rechts", 0x4F, "→"], ["hoch", 0x52, "↑"], ["runter", 0x51, "↓"]].forEach(([n, c, a]) => neu(n, c, a, "Bearbeiten und Navigation"));
+  [["druck", 0x46, "Druck"], ["rollen", 0x47, "Rollen"], ["pause", 0x48, "Pause"], ["menue", 0x65, "Menü"],
+   ["feststell", 0x39, "Feststell"], ["num", 0x53, "Num"]].forEach(([n, c, a]) => neu(n, c, a, "Sonstige"));
+  for (let i = 1; i <= 9; i++) neu("num" + i, 0x59 + i - 1, "Num " + i, "Ziffernblock");
+  neu("num0", 0x62, "Num 0", "Ziffernblock");
+  [["num_geteilt", 0x54, "Num /"], ["num_mal", 0x55, "Num *"], ["num_minus", 0x56, "Num −"], ["num_plus", 0x57, "Num +"],
+   ["num_eingabe", 0x58, "Num Eingabe"], ["num_komma", 0x63, "Num ,"]].forEach(([n, c, a]) => neu(n, c, a, "Ziffernblock"));
+
+  const ZUSATZ = [["strg", 0x01, "Strg"], ["umschalt", 0x02, "Umschalt"], ["alt", 0x04, "Alt"], ["win", 0x08, "Win"],
+    ["rstrg", 0x10, "Strg rechts"], ["rumschalt", 0x20, "Umschalt rechts"], ["ralt", 0x40, "AltGr"], ["rwin", 0x80, "Win rechts"]];
+
+  const MEDIEN = [["lauter", 0x00E9, "Lauter"], ["leiser", 0x00EA, "Leiser"], ["stumm", 0x00E2, "Stumm"],
+    ["wiedergabe", 0x00CD, "Wiedergabe/Pause"], ["naechster", 0x00B5, "Nächster Titel"], ["voriger", 0x00B6, "Voriger Titel"],
+    ["stopp", 0x00B7, "Stopp"], ["rechner", 0x0192, "Rechner"], ["browser_zurueck", 0x0224, "Browser zurück"],
+    ["browser_vor", 0x0225, "Browser vor"], ["browser_start", 0x0223, "Browser Startseite"], ["hell", 0x006F, "Heller"],
+    ["dunkel", 0x0070, "Dunkler"], ["sperren", 0x019E, "Sperren"], ["favoriten", 0x0182, "Favoriten"]];
+
+  const MAUS = [["links", "Linksklick", "maus:links"], ["rechts", "Rechtsklick", "maus:rechts"], ["mitte", "Mittelklick", "maus:mitte"],
+    ["rad_hoch", "Rad hoch", "maus:rad(+1)"], ["rad_runter", "Rad runter", "maus:rad(-1)"]];
+
+  const fehler = (t) => { throw new Error(t); };
+
+  function tastenfolge(text) {
+    const anschlaege = [];
+    for (const teil of text.split(",").map((s) => s.trim())) {
+      const a = { zusatz: 0, code: 0 };
+      for (const roh of teil.split("+")) {
+        const name = roh.trim().toLowerCase();
+        const z = ZUSATZ.find((x) => x[0] === name);
+        const roher = /^<0x([0-9a-f]{1,2})>$/.exec(name);
+        if (z) a.zusatz |= z[1];
+        else if (TASTEN.has(name) || roher) {
+          if (a.code) fehler(`„${teil}“ enthält zwei gewöhnliche Tasten; der Block sendet eine je Anschlag.`);
+          a.code = roher ? parseInt(roher[1], 16) : TASTEN.get(name)[0];
+        } else fehler(`Unbekannte Taste „${roh.trim()}“.`);
+      }
+      if (!a.zusatz && !a.code) fehler("Leerer Anschlag.");
+      anschlaege.push(a);
+    }
+    if (anschlaege.length > 5) fehler(`${anschlaege.length} Anschläge, der Block kann höchstens 5.`);
+    return anschlaege;
+  }
+
+  /** Liest eine Belegung in derselben Schreibweise wie `makroblock taste`. */
+  function belegung(text) {
+    const t = String(text).trim().toLowerCase();
+    if (!t) fehler("Keine Belegung.");
+    if (t.startsWith("medien:")) {
+      const name = t.slice(7);
+      const m = MEDIEN.find((x) => x[0] === name);
+      const roh = /^<0x([0-9a-f]{1,4})>$/.exec(name);
+      if (!m && !roh) fehler(`Unbekannte Medientaste „${name}“.`);
+      return { art: "medien", code: m ? m[1] : parseInt(roh[1], 16) };
+    }
+    const pos = t.indexOf("maus:");
+    if (pos < 0) return { art: "tastatur", anschlaege: tastenfolge(t) };
+    let zusatz = 0;
+    for (const n of t.slice(0, pos).split("+").filter(Boolean)) {
+      const z = { strg: 1, umschalt: 2, alt: 4 }[n];
+      if (!z) fehler(`Vor einer Mausaktion geht nur strg, umschalt oder alt, nicht „${n}“.`);
+      zusatz |= z;
+    }
+    const aktion = t.slice(pos + 5);
+    const m = { art: "maus", knoepfe: 0, dx: 0, dy: 0, rad: 0, zusatz };
+    const zahl = (z) => { const n = Number(z.trim()); if (!Number.isInteger(n) || n < -128 || n > 127) fehler(`„${z}“ ist keine Zahl von -128 bis 127.`); return n; };
+    let k;
+    if ((k = /^rad\(([^)]*)\)$/.exec(aktion))) m.rad = zahl(k[1]);
+    else if ((k = /^bewegung\(([^,]*),([^)]*)\)$/.exec(aktion))) { m.dx = zahl(k[1]); m.dy = zahl(k[2]); }
+    else for (const knopf of aktion.split("+")) {
+      const b = { links: 1, rechts: 2, mitte: 4 }[knopf];
+      if (!b) fehler(`Unbekannte Mausaktion „${aktion}“.`);
+      m.knoepfe |= b;
+    }
+    return m;
+  }
+
+  const bericht = (...daten) => { const b = new Uint8Array(64); b.set(daten); return b; };
+  const byte = (n) => n & 0xFF;
+
+  /** Berichte (je 64 Datenbyte, Report-ID 3 kommt beim Senden davor) für einen Platz, Folge der Herstellersoftware. */
+  function nachrichten(ebene, nummer, b) {
+    const kopf = bericht(0xA1, ebene), ende = bericht(0xAA, 0xAA);
+    if (b.art === "tastatur") {
+      const art = (ebene << 4) | 0x01, n = b.anschlaege.length;
+      const aus = [kopf, bericht(nummer, art, n, 0, n ? b.anschlaege[0].zusatz : 0, 0)];
+      b.anschlaege.forEach((a, i) => aus.push(bericht(nummer, art, n, i + 1, a.zusatz, a.code)));
+      aus.push(ende);
+      return aus;
+    }
+    if (b.art === "medien") return [kopf, bericht(nummer, (ebene << 4) | 0x02, b.code & 0xFF, b.code >> 8), ende];
+    return [kopf, bericht(nummer, (ebene << 4) | 0x03, b.knoepfe, byte(b.dx), byte(b.dy), byte(b.rad), b.zusatz), ende];
+  }
+
+  function ledNachrichten(ebene, modus) {
+    return [bericht(0xA1, ebene), bericht(0xB0, (ebene << 4) | 0x08, modus), bericht(0xAA, 0xA1)];
+  }
+
+  /** Alle Berichte für eine ganze Belegung: leerer Bericht, neun Plätze, LED. */
+  function alleNachrichten(modell) {
+    const aus = [bericht()];
+    for (const p of PLAETZE) aus.push(...nachrichten(1, p.nr, belegung(modell.belegung[p.id])));
+    aus.push(...ledNachrichten(1, modell.led));
+    return aus;
+  }
+
+  // ---------- Anzeige ----------
+  const anzeigeTaste = (code) => { for (const [, [c, a]] of TASTEN) if (c === code) return a; return "0x" + code.toString(16); };
+  const anzeigeZusatz = (bits) => ZUSATZ.filter((z) => bits & z[1]).map((z) => z[2]);
+
+  /** Kurzer Text für die Kappe, aus der Belegung abgeleitet. */
+  function kurztext(text) {
+    let b; try { b = belegung(text); } catch { return "?"; }
+    if (b.art === "medien") { const m = MEDIEN.find((x) => x[1] === b.code); return m ? m[2] : "Medien"; }
+    if (b.art === "maus") {
+      const z = anzeigeZusatz(b.zusatz).join("+");
+      let t = b.rad > 0 ? "Rad ↑" : b.rad < 0 ? "Rad ↓" : b.knoepfe === 1 ? "Klick" : b.knoepfe === 2 ? "Rechtsklick" : b.knoepfe === 4 ? "Mittelklick" : "Maus";
+      return z ? z + "+" + t : t;
+    }
+    return b.anschlaege.map((a) => [...anzeigeZusatz(a.zusatz), ...(a.code ? [anzeigeTaste(a.code)] : [])].join("+")).join(", ");
+  }
+
+  // ---------- Datei (TOML, nur die Teile, die Makroblock schreibt) ----------
+  const WERK = () => ({ name: "neuer-block", drehung: 0, led: 1,
+    belegung: Object.fromEntries(PLAETZE.map((p) => [p.id, "c"])), beschriftung: {} });
+
+  // Eingebaute Vorlagen: Sie stecken in dieser Datei und gehen mit ihr auf jeden Rechner.
+  const VORLAGEN = [
+    { id: "werk", titel: "Werkszustand (überall „c“, wie unsere Blöcke ab Werk)", modell: WERK },
+    { id: "diktat", titel: "Diktat-Block für Kybernetes (Diktat, Befehl, Kopieren, Einfügen, Blättern)", modell: () => ({
+      name: "diktat-block", drehung: 0, led: 1,
+      belegung: { oben_links: "f13", oben_mitte: "strg+c", oben_rechts: "bild_auf", unten_links: "f14", unten_mitte: "strg+v",
+        unten_rechts: "bild_ab", knopf_links: "maus:rad(+1)", knopf_druck: "eingabe", knopf_rechts: "maus:rad(-1)" },
+      beschriftung: { oben_links: "Diktat", oben_mitte: "Kopieren", unten_links: "Befehl", unten_mitte: "Einfügen" } }) },
+  ];
+
+  function tomlLesen(text) {
+    const m = WERK(); m.beschriftung = {};
+    let abschnitt = "";
+    text.split(/\r?\n/).forEach((zeile, i) => {
+      const s = zeile.trim();
+      if (!s || s.startsWith("#")) return;
+      const ab = /^\[([a-z_]+)\]\s*(#.*)?$/.exec(s);
+      if (ab) { abschnitt = ab[1]; return; }
+      const kv = /^([a-z_0-9]+)\s*=\s*("(?:[^"\\]|\\.)*"|-?\d+|\[.*\])\s*(#.*)?$/.exec(s);
+      if (!kv) fehler(`Zeile ${i + 1} ist unverständlich: ${s}`);
+      const [, schluessel, roh] = kv;
+      const wert = roh.startsWith('"') ? roh.slice(1, -1).replace(/\\(["\\])/g, "$1") : roh.startsWith("[") ? null : Number(roh);
+      if (abschnitt === "") {
+        if (schluessel === "name") m.name = String(wert);
+        else if (schluessel === "drehung") m.drehung = ((Number(wert) % 360) + 360) % 360;
+        else if (schluessel === "led") m.led = Number(wert);
+      } else if (abschnitt === "belegung" && PLAETZE.some((p) => p.id === schluessel)) m.belegung[schluessel] = String(wert);
+      else if (abschnitt === "beschriftung" && PLAETZE.some((p) => p.id === schluessel)) m.beschriftung[schluessel] = String(wert);
+    });
+    if (![0, 90, 180, 270].includes(m.drehung)) fehler("drehung muss 0, 90, 180 oder 270 sein.");
+    if (![0, 1, 2].includes(m.led)) fehler("led muss 0, 1 oder 2 sein.");
+    return m;
+  }
+
+  const q = (s) => '"' + String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+  const BESCHREIBUNG = { oben_links: "obere Reihe, links", oben_mitte: "obere Reihe, Mitte", oben_rechts: "obere Reihe, rechts (neben dem Knopf)",
+    unten_links: "untere Reihe, links", unten_mitte: "untere Reihe, Mitte", unten_rechts: "untere Reihe, rechts",
+    knopf_links: "Drehknopf gegen den Uhrzeigersinn", knopf_druck: "Drehknopf drücken", knopf_rechts: "Drehknopf im Uhrzeigersinn" };
+
+  function tomlSchreiben(m, datum) {
+    const z = [];
+    z.push(`# Belegung eines Makro-Tastenblocks (CH57x, USB 1189:8890), gespeichert mit Makroblock am ${datum}.`);
+    z.push("# Plätze gelten für die Lage „Drehknopf rechts“; drehung sagt nur, wie das Bild und die Kappen gedreht sind.");
+    z.push("");
+    z.push(`name = ${q(m.name)}`, "ebene = 1", `drehung = ${m.drehung}`, `led = ${m.led}  # 0 aus, 1 gedrückte Taste, 2 Farbdurchlauf`, "");
+    z.push("[belegung]");
+    for (const p of PLAETZE) z.push(`${p.id} = ${q(m.belegung[p.id])}`.padEnd(40) + `# ${BESCHREIBUNG[p.id]}`);
+    const b = PLAETZE.filter((p) => m.beschriftung[p.id]);
+    if (b.length) { z.push("", "[beschriftung]"); for (const p of b) z.push(`${p.id} = ${q(m.beschriftung[p.id])}`); }
+    return z.join("\n") + "\n";
+  }
+
+  return { PLAETZE, TASTEN, ZUSATZ, MEDIEN, MAUS, belegung, tastenfolge, nachrichten, ledNachrichten, alleNachrichten,
+    kurztext, tomlLesen, tomlSchreiben, WERK, VORLAGEN };
+})();
+globalThis.Logik = Logik;
+</script>
+
+<script>
+"use strict";
+(() => {
+  const L = globalThis.Logik;
+  const $ = (id) => document.getElementById(id);
+  const SPEICHER = "makroblock.zustand";
+
+  // ---------- Zustand ----------
+  let modell = L.WERK();
+  try { const s = localStorage.getItem(SPEICHER); if (s) modell = Object.assign(L.WERK(), JSON.parse(s)); } catch {}
+  let gewaehlt = "oben_links";
+  let geaendert = false;
+  let geraet = null;
+
+  const merken = (aenderung = true) => {
+    if (aenderung) geaendert = true;
+    try { localStorage.setItem(SPEICHER, JSON.stringify(modell)); } catch {}
+  };
+  addEventListener("beforeunload", (e) => { if (geaendert) { e.preventDefault(); e.returnValue = ""; } });
+
+  const platz = (id) => L.PLAETZE.find((p) => p.id === id);
+  const titel = (p) => p.art === "taste" ? `Taste ${p.nr}` : p.id === "knopf_links" ? "Drehknopf gegen den Uhrzeigersinn ↺"
+    : p.id === "knopf_rechts" ? "Drehknopf im Uhrzeigersinn ↻" : "Drehknopf drücken";
+  const fehlerVon = (id) => { try { L.belegung(modell.belegung[id]); return null; } catch (e) { return e.message; } };
+
+  // ---------- Der Block als Bild ----------
+  // Maße in der Grundlage „Drehknopf rechts“; für andere Drehungen werden die Rechtecke gedreht, Schrift bleibt aufrecht.
+  const K = 74, A = 12, R = 20, KNOPF_B = 96;
+  const B = R + 3 * K + 2 * A + 18 + KNOPF_B + R, H = R + 2 * K + A + R;
+  const kx = R + 3 * K + 2 * A + 18;
+  const RECHTECKE = {
+    knopf_links: [kx + 10, R - 2, 76, 34], knopf_druck: [kx + 12, H / 2 - 36, 72, 72], knopf_rechts: [kx + 10, H - R - 32, 76, 34],
+  };
+  for (const p of L.PLAETZE) if (p.art === "taste") RECHTECKE[p.id] = [R + p.sp * (K + A), R + p.ze * (K + A), K, K];
+
+  function drehen([x, y, w, h], d) {
+    if (d === 90) return [H - y - h, x, h, w];
+    if (d === 180) return [B - x - w, H - y - h, w, h];
+    if (d === 270) return [y, B - x - w, h, w];
+    return [x, y, w, h];
+  }
+
+  function blockZeichnen() {
+    const g = $("geraet"), d = modell.drehung;
+    g.style.width = (d % 180 ? H : B) + "px";
+    g.style.height = (d % 180 ? B : H) + "px";
+    g.innerHTML = "";
+    for (const p of L.PLAETZE) {
+      const [x, y, w, h] = drehen(RECHTECKE[p.id], d);
+      const el = document.createElement("button");
+      el.className = "platz " + p.art + (p.id === gewaehlt ? " gewaehlt" : "") + (fehlerVon(p.id) ? " fehler" : "");
+      Object.assign(el.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+      const technik = L.kurztext(modell.belegung[p.id]);
+      const beschr = modell.beschriftung[p.id] || technik;
+      if (p.art === "taste") {
+        el.innerHTML = `<span class="beschr"></span>` + (modell.beschriftung[p.id] ? `<span class="technik"></span>` : "");
+        el.querySelector(".beschr").textContent = beschr.replace(/\+/g, "+" + String.fromCharCode(0x200B)); // Umbruch nach „+“
+        if (modell.beschriftung[p.id]) el.querySelector(".technik").textContent = technik;
+      } else {
+        const zeichen = p.id === "knopf_links" ? "↺ " : p.id === "knopf_rechts" ? "↻ " : "";
+        el.textContent = zeichen + beschr;
+      }
+      el.title = `${titel(p)}: ${modell.belegung[p.id]}`;
+      el.setAttribute("aria-label", `${titel(p)}, belegt mit ${technik}`);
+      el.addEventListener("click", () => { gewaehlt = p.id; blockZeichnen(); editorFuellen(); });
+      g.appendChild(el);
+    }
+    $("lageText").textContent = { 0: "· Drehknopf rechts", 90: "· Drehknopf unten", 180: "· Drehknopf links", 270: "· Drehknopf oben" }[d];
+  }
+
+  const drehungSetzen = (d) => { modell.drehung = ((d % 360) + 360) % 360; merken(); blockZeichnen(); };
+  $("linkeHand").onclick = () => drehungSetzen(0);
+  $("rechteHand").onclick = () => drehungSetzen(180);
+  $("drehenL").onclick = () => drehungSetzen(modell.drehung - 90);
+  $("drehenR").onclick = () => drehungSetzen(modell.drehung + 90);
+
+  // ---------- Bearbeiten ----------
+  const tasteWahl = $("edTasteWahl");
+  {
+    const gruppen = new Map();
+    for (const [name, [, anzeige, gruppe]] of L.TASTEN) {
+      if (!gruppen.has(gruppe)) { const og = document.createElement("optgroup"); og.label = gruppe; gruppen.set(gruppe, og); tasteWahl.appendChild(og); }
+      gruppen.get(gruppe).appendChild(new Option(anzeige, name));
+    }
+    tasteWahl.insertBefore(new Option("(keine, nur Zusatztasten)", ""), tasteWahl.firstChild);
+    for (const [name, , anzeige] of L.MEDIEN) $("edMedienWahl").appendChild(new Option(anzeige, name));
+    for (const [wert, anzeige] of L.MAUS) $("edMausWahl").appendChild(new Option(anzeige, wert));
+  }
+
+  let art = "taste";
+  function artZeigen(a) {
+    art = a;
+    for (const b of $("edArt").children) b.setAttribute("aria-pressed", String(b.dataset.art === a));
+    $("edTaste").hidden = a !== "taste"; $("edFolge").hidden = a !== "folge";
+    $("edMedien").hidden = a !== "medien"; $("edMaus").hidden = a !== "maus";
+  }
+
+  // Zerlegt einen Text in Namen, ohne zu prüfen (zum Füllen der Felder).
+  function editorFuellen() {
+    const p = platz(gewaehlt), text = modell.belegung[gewaehlt] || "";
+    $("edTitel").textContent = titel(p);
+    $("edBeschr").value = modell.beschriftung[gewaehlt] || "";
+    $("edBeschr").placeholder = L.kurztext(text);
+    const t = text.trim().toLowerCase();
+    if (t.startsWith("medien:")) { artZeigen("medien"); $("edMedienWahl").value = t.slice(7); }
+    else if (t.includes("maus:")) {
+      artZeigen("maus");
+      const pos = t.indexOf("maus:"), zusatz = t.slice(0, pos).split("+").filter(Boolean)[0] || "";
+      const aktion = L.MAUS.find((m) => m[2] === t.slice(pos));
+      $("edMausWahl").value = aktion ? aktion[0] : "links"; $("edMausZusatz").value = zusatz;
+    } else if (t.includes(",")) { artZeigen("folge"); $("edFolgeText").value = text; }
+    else {
+      artZeigen("taste");
+      const namen = t.split("+").map((s) => s.trim());
+      for (const c of $("edZusatz").children) c.setAttribute("aria-pressed", String(namen.includes(c.dataset.z)));
+      const taste = namen.find((n) => L.TASTEN.has(n)) || "";
+      tasteWahl.value = taste;
+      $("edFolgeText").value = text;
+    }
+    ergebnisZeigen();
+  }
+
+  function textAusEditor() {
+    if (art === "medien") return "medien:" + $("edMedienWahl").value;
+    if (art === "maus") {
+      const a = L.MAUS.find((m) => m[0] === $("edMausWahl").value)[2], z = $("edMausZusatz").value;
+      return (z ? z + "+" : "") + a;
+    }
+    if (art === "folge") return $("edFolgeText").value.trim();
+    const teile = [...$("edZusatz").children].filter((c) => c.getAttribute("aria-pressed") === "true").map((c) => c.dataset.z);
+    if (tasteWahl.value) teile.push(tasteWahl.value);
+    return teile.join("+");
+  }
+
+  function ergebnisZeigen() {
+    const text = modell.belegung[gewaehlt] || "";
+    const f = fehlerVon(gewaehlt);
+    $("edErgebnis").textContent = text ? `${L.kurztext(text)}   (${text})` : "–";
+    $("edBeschr").placeholder = L.kurztext(text);
+    $("edMeldung").textContent = f || "";
+    $("edMeldung").className = "meldung" + (f ? " fehler" : "");
+    knoepfeAktualisieren();
+  }
+
+  function uebernehmen() {
+    modell.belegung[gewaehlt] = textAusEditor();
+    merken(); blockZeichnen(); ergebnisZeigen();
+  }
+
+  for (const b of $("edArt").children) b.onclick = () => {
+    artZeigen(b.dataset.art);
+    if (b.dataset.art === "folge" && !$("edFolgeText").value) $("edFolgeText").value = modell.belegung[gewaehlt];
+    uebernehmen();
+  };
+  for (const c of $("edZusatz").children) c.onclick = () => { c.setAttribute("aria-pressed", String(c.getAttribute("aria-pressed") !== "true")); uebernehmen(); };
+  tasteWahl.onchange = uebernehmen;
+  $("edMedienWahl").onchange = uebernehmen;
+  $("edMausWahl").onchange = uebernehmen;
+  $("edMausZusatz").onchange = uebernehmen;
+  $("edFolgeText").oninput = uebernehmen;
+  $("edBeschr").oninput = () => {
+    const v = $("edBeschr").value.trim();
+    if (v) modell.beschriftung[gewaehlt] = v; else delete modell.beschriftung[gewaehlt];
+    merken(); blockZeichnen();
+  };
+
+  // Nächsten Tastendruck auf der normalen Tastatur übernehmen.
+  const CODES = { Enter: "eingabe", Escape: "esc", Backspace: "rueck", Tab: "tab", Space: "leer", Delete: "entf",
+    Insert: "einfg", Home: "pos1", End: "ende", PageUp: "bild_auf", PageDown: "bild_ab", ArrowLeft: "links",
+    ArrowRight: "rechts", ArrowUp: "hoch", ArrowDown: "runter", PrintScreen: "druck", ScrollLock: "rollen",
+    Pause: "pause", ContextMenu: "menue", CapsLock: "feststell", NumLock: "num", NumpadDivide: "num_geteilt",
+    NumpadMultiply: "num_mal", NumpadSubtract: "num_minus", NumpadAdd: "num_plus", NumpadEnter: "num_eingabe",
+    NumpadDecimal: "num_komma" };
+  const ZUSATZCODES = { ControlLeft: "strg", ControlRight: "strg", ShiftLeft: "umschalt", ShiftRight: "umschalt",
+    AltLeft: "alt", AltRight: "alt", MetaLeft: "win", MetaRight: "win" };
+  function codeName(code) {
+    let k;
+    if ((k = /^Key([A-Z])$/.exec(code))) return k[1].toLowerCase();
+    if ((k = /^Digit(\d)$/.exec(code))) return k[1];
+    if ((k = /^F(\d{1,2})$/.exec(code)) && +k[1] <= 24) return "f" + k[1];
+    if ((k = /^Numpad(\d)$/.exec(code))) return "num" + k[1];
+    return CODES[code] || null;
+  }
+  const zusatzAus = (e) => [e.ctrlKey && "strg", e.shiftKey && "umschalt", e.altKey && "alt", e.metaKey && "win"].filter(Boolean);
+
+  let lauscher = null;
+  function lauschen(knopf, fertig) {
+    if (lauscher) { lauscher.beenden(); return; }
+    const alt = knopf.textContent;
+    knopf.textContent = "Taste drücken …"; knopf.classList.add("lauschen");
+    let nurZusatz = new Set();
+    const unten = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (ZUSATZCODES[e.code]) { nurZusatz.add(ZUSATZCODES[e.code]); return; }
+      const name = codeName(e.code);
+      if (!name) { $("edMeldung").textContent = `Diese Taste (${e.code}) kennt Makroblock nicht.`; return; }
+      ende(); fertig([...zusatzAus(e), name].join("+"));
+    };
+    const oben = (e) => {
+      if (ZUSATZCODES[e.code] && nurZusatz.size) { e.preventDefault(); const z = [...nurZusatz]; ende(); fertig(z.join("+")); }
+    };
+    const ende = () => {
+      removeEventListener("keydown", unten, true); removeEventListener("keyup", oben, true);
+      knopf.textContent = alt; knopf.classList.remove("lauschen"); lauscher = null;
+    };
+    addEventListener("keydown", unten, true); addEventListener("keyup", oben, true);
+    lauscher = { beenden: ende };
+  }
+  $("edTasteLauschen").onclick = (e) => lauschen(e.currentTarget, (text) => {
+    modell.belegung[gewaehlt] = text; merken(); blockZeichnen(); editorFuellen();
+  });
+  $("edFolgeLauschen").onclick = (e) => lauschen(e.currentTarget, (text) => {
+    const v = $("edFolgeText").value.trim();
+    $("edFolgeText").value = v ? v + ", " + text : text; uebernehmen();
+  });
+
+  // ---------- Datei ----------
+  const meldung = (id, text, art) => { $(id).textContent = text; $(id).className = "meldung" + (art ? " " + art : ""); };
+  function allesNeu() { $("name").value = modell.name; $("led").value = String(modell.led); blockZeichnen(); editorFuellen(); }
+  $("name").oninput = () => { modell.name = $("name").value.trim() || "block"; merken(); };
+  $("led").onchange = () => { modell.led = Number($("led").value); merken(); };
+
+  for (const v of L.VORLAGEN) $("vorlageWahl").appendChild(new Option(v.titel, v.id));
+  $("vorlageWahl").onchange = () => {
+    const v = L.VORLAGEN.find((x) => x.id === $("vorlageWahl").value);
+    $("vorlageWahl").value = "";
+    if (!v) return;
+    if (geaendert && !confirm(`Ungespeicherte Änderungen verwerfen und mit der Vorlage „${v.titel}“ beginnen?`)) return;
+    modell = v.modell(); merken(); allesNeu();  // noch nicht als Datei gesichert, darum „geändert“
+    meldung("dateiMeldung", `Vorlage geladen: ${v.titel}. Name anpassen, dann schreiben und als Datei sichern.`);
+  };
+  $("laden").onclick = () => $("dateiWahl").click();
+  $("dateiWahl").onchange = async () => {
+    const datei = $("dateiWahl").files[0]; if (!datei) return;
+    try {
+      modell = L.tomlLesen(await datei.text()); geaendert = false; merken(false); allesNeu();
+      const fehlerhaft = L.PLAETZE.filter((p) => fehlerVon(p.id)).length;
+      meldung("dateiMeldung", `„${datei.name}“ geladen` + (fehlerhaft ? `, ${fehlerhaft} Platz/Plätze fehlerhaft.` : "."), fehlerhaft ? "fehler" : "gut");
+    } catch (e) { meldung("dateiMeldung", `Datei nicht lesbar: ${e.message}`, "fehler"); }
+    $("dateiWahl").value = "";
+  };
+  $("speichern").onclick = () => speichern();
+  $("sichern").onclick = () => speichern();
+  async function speichern() {
+    const d = new Date(), datum = `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
+    const text = L.tomlSchreiben(modell, datum), dateiname = (modell.name || "block").replace(/[^a-z0-9_-]+/gi, "-") + ".toml";
+    try {
+      if (window.showSaveFilePicker) {
+        const h = await showSaveFilePicker({ suggestedName: dateiname, types: [{ description: "Belegung", accept: { "text/plain": [".toml"] } }] });
+        const w = await h.createWritable(); await w.write(text); await w.close();
+      } else {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" })); a.download = dateiname; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+      geaendert = false; meldung("dateiMeldung", `Gespeichert als ${dateiname}.`, "gut");
+      $("sichern").hidden = true;
+    } catch (e) { if (e.name !== "AbortError") meldung("dateiMeldung", `Nicht gespeichert: ${e.message}`, "fehler"); }
+  }
+
+  // ---------- Verbindung und Schreiben ----------
+  const hex = (a) => Array.from(a).map((b) => b.toString(16).padStart(2, "0").toUpperCase()).join(" ");
+  const log = (t) => { const el = $("log"); el.textContent += t + "\n"; el.scrollTop = el.scrollHeight; };
+  const FILTER = [{ vendorId: 0x1189, productId: 0x8890, usagePage: 0xFF00 }];
+
+  function knoepfeAktualisieren() {
+    const fehlerhaft = L.PLAETZE.some((p) => fehlerVon(p.id));
+    $("schreiben").disabled = !geraet || fehlerhaft;
+    $("schreiben").title = !geraet ? "Erst den Block verbinden." : fehlerhaft ? "Ein Platz ist fehlerhaft (rotes Zeichen)." : "";
+  }
+  function verbunden(g) {
+    geraet = g;
+    $("punkt").classList.toggle("an", !!g);
+    $("verbStatus").textContent = g ? "verbunden" : "nicht verbunden";
+    $("verbinden").textContent = g ? "Trennen" : "Block verbinden";
+    knoepfeAktualisieren();
+  }
+  async function oeffnen(g) {
+    if (!g.opened) await g.open();
+    g.addEventListener("inputreport", (e) => log("Antwort " + hex(new Uint8Array(e.data.buffer))));
+    verbunden(g); log("verbunden: " + (g.productName || "Block 1189:8890"));
+  }
+  $("verbinden").onclick = async () => {
+    if (geraet) { try { await geraet.close(); } catch {} verbunden(null); return; }
+    if (!("hid" in navigator)) { $("verbStatus").textContent = "Dieser Browser kann kein WebHID – bitte Edge oder Chrome nehmen."; return; }
+    try {
+      const [g] = await navigator.hid.requestDevice({ filters: FILTER });
+      if (g) await oeffnen(g);
+    } catch (e) { $("verbStatus").textContent = "Fehler: " + e.message; }
+  };
+  if ("hid" in navigator) {
+    navigator.hid.getDevices().then(async (liste) => {
+      const g = liste.find((d) => d.vendorId === 0x1189 && d.productId === 0x8890 && d.collections.some((c) => c.usagePage === 0xFF00));
+      if (g) { try { await oeffnen(g); } catch {} }
+    });
+    navigator.hid.addEventListener("disconnect", (e) => { if (e.device === geraet) { verbunden(null); log("Block getrennt."); } });
+  }
+
+  $("schreiben").onclick = async () => {
+    let berichte;
+    try { berichte = L.alleNachrichten(modell); } catch (e) { meldung("schreibMeldung", e.message, "fehler"); return; }
+    if (!confirm(`Belegung „${modell.name}“ auf den verbundenen Block schreiben? Die bisherige Belegung im Block wird ersetzt.`)) return;
+    $("schreiben").disabled = true; meldung("schreibMeldung", "Schreibe …");
+    try {
+      for (let i = 0; i < berichte.length; i++) {
+        await geraet.sendReport(3, berichte[i]);
+        let e = 64; while (e > 1 && berichte[i][e - 1] === 0) e--;
+        log("gesendet 03 " + hex(berichte[i].slice(0, e)));
+        $("fortschritt").style.width = ((i + 1) / berichte.length * 100) + "%";
+      }
+      meldung("schreibMeldung", "Geschrieben. Gleich unten im Feld „Ausprobieren“ prüfen." +
+        (geaendert ? " Der Block kann nichts zurücklesen: Jetzt als Datei sichern, dann geht die Belegung nicht verloren." : ""), "gut");
+      $("sichern").hidden = !geaendert;
+    } catch (e) { meldung("schreibMeldung", "Abgebrochen: " + e.message, "fehler"); log("Fehler: " + e); }
+    knoepfeAktualisieren();
+  };
+
+  // ---------- Ausprobieren ----------
+  const probe = $("probe");
+  const probeZeigen = (t) => { probe.textContent = t; };
+  probe.addEventListener("keydown", (e) => {
+    if (ZUSATZCODES[e.code]) return;
+    e.preventDefault();
+    const name = codeName(e.code);
+    probeZeigen([...zusatzAus(e).map((z) => L.ZUSATZ.find((x) => x[0] === z)[2]), name ? (L.TASTEN.get(name)?.[1] || name) : e.code].join("+"));
+  });
+  probe.addEventListener("wheel", (e) => { e.preventDefault(); probeZeigen((e.ctrlKey ? "Strg+" : "") + (e.deltaY < 0 ? "Rad ↑" : "Rad ↓")); }, { passive: false });
+  probe.addEventListener("mousedown", (e) => { if (document.activeElement === probe) probeZeigen(["Linksklick", "Mittelklick", "Rechtsklick"][e.button] || "Klick"); });
+  probe.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  // ---------- Druckvorlage ----------
+  $("drucken").onclick = () => {
+    const mm = Math.min(25, Math.max(6, Number($("kappenMass").value) || 12));
+    const d = modell.drehung;
+    const tasten = L.PLAETZE.filter((p) => p.art === "taste");
+    // Lage der Tasten im gedrehten Bild: Spalte/Zeile aus den gedrehten Rechtecken
+    const pos = tasten.map((p) => { const [x, y] = drehen(RECHTECKE[p.id], d); return { p, x, y }; });
+    const xs = [...new Set(pos.map((q) => q.x))].sort((a, b) => a - b), ys = [...new Set(pos.map((q) => q.y))].sort((a, b) => a - b);
+    const ziel = $("druck");
+    ziel.innerHTML = `<h1></h1><p>Kappenbeschriftung, Kantenlänge ${mm} mm, angeordnet wie der Block auf dem Tisch liegt. An den Linien ausschneiden.</p>`;
+    ziel.querySelector("h1").textContent = "Makroblock: " + modell.name;
+    const raster = document.createElement("div");
+    raster.className = "druckraster";
+    raster.style.gridTemplateColumns = `repeat(${xs.length}, ${mm}mm)`;
+    raster.style.gridAutoRows = mm + "mm";
+    for (const { p, x, y } of pos) {
+      const k = document.createElement("div");
+      k.className = "kappe";
+      k.style.gridColumn = xs.indexOf(x) + 1; k.style.gridRow = ys.indexOf(y) + 1;
+      const text = modell.beschriftung[p.id] || L.kurztext(modell.belegung[p.id]);
+      k.textContent = text.replace(/\+/g, "+" + String.fromCharCode(0x200B)); // nach „+“ darf umbrochen werden
+      // Schriftgröße so, dass das längste Wort in eine Zeile passt (grob: Zeichenbreite fett 0,62 em).
+      const breitePt = mm * 2.835 * 0.88, laengstes = Math.max(3, ...text.split(/(?<=\+)|\s/).map((w) => w.length));
+      k.style.fontSize = Math.max(4.5, Math.min(breitePt * 0.38, breitePt / (0.62 * laengstes))).toFixed(1) + "pt";
+      raster.appendChild(k);
+    }
+    ziel.appendChild(raster);
+    print();
+  };
+
+  allesNeu();
+})();
+</script>
+</body>
+</html>

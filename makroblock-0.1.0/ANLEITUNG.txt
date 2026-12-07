@@ -1,0 +1,85 @@
+MAKROBLOCK – Anleitung
+======================
+
+Makroblock richtet kleine Makro-Tastenblöcke ein: sechs Tasten und ein Drehknopf, Chip CH57x,
+USB-Kennung 1189:8890 (oft als „Mini Keyboard“ verkauft). Jede Taste und jede Richtung des Drehknopfs
+kann eine Taste, eine Tastenkombination, eine kurze Tastenfolge, eine Medientaste oder eine Mausaktion senden,
+auch F13 bis F24. Die Belegung wird im Block gespeichert und gilt danach an jedem Rechner, ohne Software.
+
+Geschrieben wird nur die Belegung, nie die Firmware des Blocks.
+
+
+Was du brauchst
+---------------
+
+- Windows 10 oder 11
+- Microsoft Edge oder Google Chrome (andere Browser können nicht mit dem Block sprechen)
+- Keinen Treiber, keine Installation, keine Administratorrechte
+
+
+Los geht's
+----------
+
+1. Den ZIP-Ordner entpacken (Rechtsklick > „Alle extrahieren“).
+2. Nur den Block anstecken, der eingerichtet werden soll. Zwei gleiche Blöcke lassen sich nicht auseinanderhalten.
+3. makroblock.exe doppelklicken. Die Oberfläche öffnet sich in Edge.
+   Windows warnt vielleicht („Der Computer wurde durch Windows geschützt“), weil das Programm nicht signiert ist:
+   „Weitere Informationen“, dann „Trotzdem ausführen“.
+   Ohne die exe geht es genauso: makroblock.html mit Rechtsklick > „Öffnen mit“ > Microsoft Edge öffnen.
+4. Oben rechts „Block verbinden“ klicken und den Block im Fenster von Edge auswählen, dann „Verbinden“.
+
+
+Belegen
+-------
+
+- Mit einer Vorlage beginnen: unten „oder mit einer Vorlage beginnen“, etwa „Werkszustand“.
+- Lage einstellen: „Linke Hand“ (Drehknopf rechts) oder „Rechte Hand“ (Drehknopf links), mit den Pfeilen drehen.
+  Das ändert nur das Bild, nicht den Block.
+- Eine Taste im Bild anklicken und rechts belegen:
+    Taste        Zusatztasten (Strg, Umschalt, Alt, Win) anklicken und eine Taste aus der Liste wählen,
+                 oder „Drücken …“ und die Kombination auf der normalen Tastatur drücken.
+                 Beispiel Strg+Umschalt+L: Strg und Umschalt anklicken, in der Liste L wählen.
+    Tastenfolge  bis zu fünf Anschläge, durch Komma getrennt, etwa: strg+c, strg+v
+    Medien       lauter, leiser, stumm, Wiedergabe und andere
+    Maus         Klicks und Mausrad, auch mit Strg (Zoom) oder Umschalt (waagerecht blättern)
+- „Beschriftung auf der Kappe“: eigener Text für Bild und Druck, etwa „Kopieren“ statt „Strg+C“.
+- Beleuchtung: aus, gedrückte Taste leuchtet, oder Farbdurchlauf. Farben lassen sich nicht wählen.
+
+
+Schreiben und sichern
+---------------------
+
+1. „Belegung schreiben“ klicken und bestätigen. Der Balken läuft durch, danach steht da „Geschrieben“.
+2. Ins Feld „Ausprobieren“ klicken und am Block drücken und drehen: Dort steht, was ankommt.
+3. „Als Datei sichern …“ bzw. „Speichern …“ klicken.
+
+Wichtig: Der Block kann seine Belegung nicht zurückgeben. Die gespeicherte Datei (.toml) ist deine Sicherung.
+Mit „Datei laden …“ holst du sie auf jedem Rechner wieder in die Oberfläche.
+
+
+Kappen beschriften
+------------------
+
+Kantenlänge der Kappen in mm eintragen (mit dem Lineal messen), „Druckvorlage …“ klicken, drucken, ausschneiden.
+Die Kappen sind so angeordnet, wie der Block auf dem Tisch liegt.
+
+
+Gut zu wissen
+-------------
+
+- Tastenfolgen wiederholt der Block, solange die Taste gehalten wird. Also kurz drücken.
+- Programme, die eine Taste selbst abfangen (etwa ein Diktierprogramm auf F13), sieht das Feld „Ausprobieren“ nicht.
+  Das ist kein Fehler.
+- Ebenen umschalten und LED-Farben wählen kann Makroblock nicht; der Block bietet dafür keinen bekannten Befehl.
+- Werkszustand bei unseren Blöcken: alle Plätze „c“. Bei anderen Händlern kann er anders sein.
+
+
+Für die Kommandozeile
+---------------------
+
+  makroblock pruefen meine-belegung.toml      zeigt, was geschrieben würde
+  makroblock schreiben meine-belegung.toml    schreibt die Datei auf den Block (fragt vorher)
+  makroblock geraete                          zeigt angeschlossene Blöcke
+  makroblock hilfe                            alle Befehle
+
+Beispiele liegen im Ordner „beispiele“. Die Dateien lassen sich mit jedem Texteditor lesen und ändern.
